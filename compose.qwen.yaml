@@ -1,0 +1,34 @@
+# Hackathon MVP: Qwen3-ASR as the sole speech-to-text engine. Use INSTEAD of compose.speech.yaml:
+#   docker compose -f docker-compose.yml -f compose.demo.yaml -f compose.qwen.yaml --profile qwen up -d
+# - api: SPEECH_ENGINE=qwen. No Whisper client is created, so Whisper is never called. The browser sends
+#   16 kHz PCM, converted in memory; audio and transcripts are never stored or logged.
+# - speech-qwen: internal-only network, no published ports, model mounted read-only, offline settings,
+#   warm-up on synthetic audio at startup. Local use only: do not publish or redistribute this image.
+# - Rollback: start with compose.speech.yaml (Whisper) instead of this file; nothing Whisper-related is removed.
+# - The api container is Compose-managed (agriwise-api-1). Don't start an API by hand alongside it: both
+#   would answer to the name "api" on the internal networks.
+services:
+  api:
+    environment:
+      SPEECH_ENGINE: qwen
+      QWEN_URL: http://speech-qwen:9001
+    # Current source mounted read-only (as in the hand-started container this replaces), so Compose
+    # manages the one API container and a normal start never runs the older code baked into the image.
+    volumes:
+      - ./api/app:/srv/app:ro
+      - ./api/fixtures:/srv/fixtures:ro
+    depends_on:
+      - speech-qwen
+
+  speech-qwen:
+    build: ./speech-qwen
+    image: agriwise-speech-qwen-svc:local-test
+    profiles: ["qwen"]
+    networks:
+      - speech_internal
+    volumes:
+      - ./models/qwen3-asr-0.6b-hf:/models/qwen3-asr-0.6b-hf:ro
+    environment:
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      USE_HUB_KERNELS: "0"

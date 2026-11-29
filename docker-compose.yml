@@ -1,0 +1,42 @@
+# Base Compose file. It deliberately does NOT set DATA_MODE.
+# Start with an explicit mode override:
+#   Demo:      docker compose -f docker-compose.yml -f compose.demo.yaml up --build
+#   Real-data: docker compose -f docker-compose.yml -f compose.real.yaml up --build
+# Without an override, the api service exits with a clear error and the web app
+# shows "Service unavailable".
+#
+# Ports: the web container listens on 8080 internally and is published on host
+# port 8088 (8080 is in use on the development machine). The api container
+# listens on 8000 and is reachable only on the internal Compose network.
+#
+# Speech: the `speech` service is Stage 2 of the local voice demo (PLAN.md 5b).
+# It is behind the "speech" profile, so it is NOT built or started by default.
+# It sits only on the internal-only `speech_internal` network, which has no
+# outbound internet; the api joins that network to reach it.
+services:
+  api:
+    build: ./api
+    expose:
+      - "8000"
+    networks:
+      - default
+      - speech_internal
+
+  web:
+    build: ./web
+    ports:
+      - "8088:8080"
+    depends_on:
+      - api
+
+  speech:
+    build: ./speech
+    profiles: ["speech"]
+    networks:
+      - speech_internal
+    volumes:
+      - ./models:/models:ro
+
+networks:
+  speech_internal:
+    internal: true

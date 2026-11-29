@@ -1,0 +1,492 @@
+<!DOCTYPE html><html lang="en" class="dark scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgriWise — Ask your farm. In your own voice.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'forest-base': '#062B18',
+        'canopy-black': '#071A10',
+        'crop-green': '#8BCB3F',
+        'muted-cream': '#F2EFE4',
+        'warm-earth': '#C89B54',
+        'light-primary': '#3E6A00',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#8BCB3F',
+        'light-on-primary-container': '#1E3700',
+        'light-secondary': '#7C5816',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FECC80',
+        'light-on-secondary-container': '#432C00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#410002',
+        'light-background': '#F5FFF5',
+        'light-on-background': '#0C1F15',
+        'light-surface': '#F5FFF5',
+        'light-surface-container-low': '#E2F9E8',
+        'light-surface-container': '#DDF4E2',
+        'light-surface-container-high': '#D7EEDD',
+        'light-on-surface': '#0C1F15',
+        'light-on-surface-variant': '#374B3F',
+        'light-outline': '#727A66',
+        'light-outline-variant': '#C2C9B3',
+        'dark-primary': '#A5E859',
+        'dark-on-primary': '#1E3700',
+        'dark-primary-container': '#8BCB3F',
+        'dark-on-primary-container': '#0F2000',
+        'dark-secondary': '#EFBE74',
+        'dark-on-secondary': '#432C00',
+        'dark-secondary-container': '#644300',
+        'dark-on-secondary-container': '#FFEEDB',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#071A10',
+        'dark-on-background': '#F2EFE4',
+        'dark-surface': '#071A10',
+        'dark-surface-dim': '#04120B',
+        'dark-surface-bright': '#163826',
+        'dark-surface-container-lowest': '#04120B',
+        'dark-surface-container-low': '#062B18',
+        'dark-surface-container': '#0C3320',
+        'dark-surface-container-high': '#133E28',
+        'dark-surface-container-highest': '#1B4A32',
+        'dark-on-surface': '#F2EFE4',
+        'dark-on-surface-variant': '#C2D4C6',
+        'dark-outline': '#8C9E90',
+        'dark-outline-variant': '#264D38',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '70px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['14px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Devanagari:wght@400;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-canopy-black text-muted-cream font-body antialiased selection:bg-crop-green selection:text-dark-on-primary-container">
+
+  <div class="min-h-[1024px] flex flex-col bg-canopy-black" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Top Navigation -->
+    <header class="sticky top-0 z-40 border-b border-dark-outline-variant/60 bg-canopy-black/80 backdrop-blur-md">
+      <div class="max-w-7xl mx-auto px-page-margin lg:px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
+        <a href="#" class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crop-green rounded-full">
+          <span class="w-10 h-10 rounded-full bg-crop-green flex items-center justify-center text-dark-on-primary-container">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;">eco</span>
+          </span>
+          <span class="font-headline text-title-lg text-muted-cream" data-design-text-token="title-lg">AgriWise</span>
+        </a>
+
+        <nav class="hidden md:flex items-center gap-gutter-lg" aria-label="Primary">
+          <a href="#how-it-works" class="text-label-md text-dark-on-surface-variant hover:text-muted-cream transition-colors duration-state-change">How it works</a>
+          <a href="#what-it-shows" class="text-label-md text-dark-on-surface-variant hover:text-muted-cream transition-colors duration-state-change">What it shows</a>
+          <a href="#languages" class="text-label-md text-dark-on-surface-variant hover:text-muted-cream transition-colors duration-state-change">Languages</a>
+          <a href="#privacy" class="text-label-md text-dark-on-surface-variant hover:text-muted-cream transition-colors duration-state-change">Privacy</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <span class="hidden sm:inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container border border-dark-outline-variant text-label-md text-dark-on-surface-variant">
+            हिंदी / English
+          </span>
+          <a href="#try-voice" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-full bg-crop-green text-dark-on-primary-container font-label text-label-md font-semibold hover:bg-dark-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">mic</span>
+            <span data-design-text-token="label-md">Start speaking</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- HERO SECTION: Full-viewport, cinematic, visually dominant -->
+      <section id="try-voice" class="relative min-h-[1024px] flex items-center overflow-hidden border-b border-dark-outline-variant/50" data-stitch-vh="min-h-[1024px]===min-h-screen">
+        <!-- Cinematic aerial farmland background -->
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrDF32JJFQZCjmjqfTcXsVIicMMcokVsrzF_i9HzTLb_8t79oQmqIXkmbimqSKSBSQw9tfoA-GLi-4zVT3rGvLIvD5CALsBzRi1erOs-frsFYuCYAQhCNpMOu9Pjv4lQCnbchEdy2OUm7H7hiYsDXuYmmVZUFtlriJfwWu8H5GwXcWCzWfMbQTGW7L6xifrEN6AdPbKsH798P3bOkElrXzLcXDEo3OSktYXeED7IdcsEnFUsKdNykIqoRUQ8IPVI" alt="Aerial view of lush green Indian farmland crop rows" class="absolute inset-0 w-full h-full object-cover object-center">
+        <!-- Deep forest green gradient overlay -->
+        <div class="absolute inset-0 bg-gradient-to-r from-canopy-black/95 via-forest-base/85 to-canopy-black/75"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-canopy-black via-transparent to-canopy-black/60"></div>
+
+        <!-- Subtle field contour lines & green light bloom behind hero -->
+        <svg class="absolute inset-0 w-full h-full opacity-20 pointer-events-none" viewBox="0 0 1280 800" fill="none" aria-hidden="true">
+          <path d="M-80 620C220 510 420 710 740 580C980 480 1120 340 1360 390" stroke="#8BCB3F" stroke-width="1.5" stroke-dasharray="6 6"></path>
+          <path d="M-80 690C240 570 460 760 780 630C1020 530 1160 400 1360 450" stroke="#C89B54" stroke-width="1"></path>
+          <path d="M520 -40C640 180 820 220 960 410C1080 570 1180 680 1340 760" stroke="#8BCB3F" stroke-width="1" opacity="0.6"></path>
+        </svg>
+        <div class="absolute right-10 top-1/4 w-96 h-96 rounded-full bg-crop-green/20 blur-3xl pointer-events-none"></div>
+
+        <div class="relative z-10 max-w-7xl mx-auto w-full px-page-margin lg:px-gutter-xl py-gutter-xl lg:py-section grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <!-- Left: Hero Copy & Voice CTAs -->
+          <div class="lg:col-span-7 flex flex-col gap-gutter-lg">
+            <div class="inline-flex items-center gap-gutter-xs self-start px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container/80 backdrop-blur-md border border-dark-outline-variant text-dark-primary">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">satellite_alt</span>
+              <span class="text-label-md" data-design-text-token="label-md">Village-area greenery • Voice-first</span>
+            </div>
+
+            <h1 class="font-display text-display-xl-mobile lg:text-display-xl text-muted-cream text-balance" data-design-text-token="display-xl">
+              Ask your farm. In your own voice.
+            </h1>
+
+            <p class="text-body-lg text-dark-on-surface-variant max-w-xl text-pretty" data-design-text-token="body-lg">
+              Simple village-area greenery insights in Hindi, English, or Hinglish.
+            </p>
+
+            <!-- Primary & Secondary CTAs -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-md pt-gutter-sm">
+              <!-- COMPONENT: button-with-icon -->
+              <a href="#how-it-works" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-xl py-gutter-md rounded-full bg-crop-green text-dark-on-primary-container font-label font-semibold shadow-lg shadow-crop-green/30 hover:bg-dark-primary transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-[24px]" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">mic</span>
+                <span data-design-text-token="label-lg">Start speaking</span>
+              </a>
+
+              <!-- COMPONENT: button-secondary -->
+              <a href="#how-it-works" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-lg py-gutter-md rounded-full bg-dark-surface-container/80 backdrop-blur-md border border-dark-outline-variant text-muted-cream font-label font-semibold hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">play_circle</span>
+                <span data-design-text-token="label-lg">Try a sample question</span>
+              </a>
+            </div>
+
+            <!-- Compact trust line -->
+            <p class="text-label-md text-dark-on-surface-variant flex flex-wrap items-center gap-x-gutter-sm gap-y-gutter-xs" data-design-text-token="label-md">
+              <span>No field boundary needed</span>
+              <span aria-hidden="true" class="text-dark-outline">•</span>
+              <span>Type if you prefer</span>
+              <span aria-hidden="true" class="text-dark-outline">•</span>
+              <span>Privacy-first</span>
+            </p>
+          </div>
+
+          <!-- Right: Realistic Floating Phone Mockup + Depth Layers -->
+          <div class="lg:col-span-5 relative flex items-center justify-center py-gutter-lg">
+            <!-- Blurred satellite-map panel behind phone -->
+            <div class="hidden sm:block absolute -left-6 top-10 w-64 rounded-lg overflow-hidden border border-dark-outline-variant/70 bg-dark-surface-container/70 backdrop-blur-md shadow-2xl p-gutter-sm -rotate-3">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDwRqGCOnWF_7AgPIBFGSTEKydvbxnFK1YllFltdVbEsEx8ctIw5wc6HFXjwj1GnnvSHXj3dEZ9L6qzuCY0l3_rtT-kyzrXxuFBwucLKREOsr-acfOz-WK-XZ6_qc6GeXPInODkkM7NJGZEWWWC11i1V_jufV7RFZWcro9Zw50Ei6Of4ZWwqb597d3jCKUBThCMe34UnBQF2uvDyVuf3EzJmOPLKpwou8hxKSFobFKCHjfV9EqFRUtEbcebJG6S" alt="Blurred village area satellite map texture" class="w-full h-32 object-cover rounded-md opacity-80">
+              <div class="pt-gutter-sm px-gutter-xs flex items-center justify-between gap-gutter-xs">
+                <span class="text-label-sm text-dark-primary">Sample village (fictional)</span>
+                <span class="text-label-sm text-dark-secondary">Sample</span>
+              </div>
+            </div>
+
+            <!-- Floating leaf/crop accent card -->
+            <div class="hidden sm:flex absolute -right-4 bottom-12 z-20 items-center gap-gutter-sm rounded-full bg-dark-surface-container/90 backdrop-blur-md border border-crop-green/40 px-gutter-md py-gutter-sm shadow-xl">
+              <span class="material-symbols-outlined text-crop-green text-[20px]" aria-hidden="true">eco</span>
+              <span class="text-label-md text-muted-cream">Village area, not your field</span>
+            </div>
+
+            <!-- Realistic Phone Mockup -->
+            <div class="relative z-10 w-[300px] sm:w-[320px] rounded-xl border-4 border-dark-surface-container-highest bg-canopy-black p-3 shadow-2xl shadow-canopy-black/90">
+              <div class="rounded-xl bg-gradient-to-b from-forest-base to-canopy-black border border-dark-outline-variant/60 p-gutter-lg flex flex-col items-center justify-between min-h-[500px]">
+                <!-- Phone top bar -->
+                <div class="w-full flex items-center justify-between">
+                  <span class="text-label-sm text-dark-on-surface-variant">AgriWise</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-dark-secondary-container border border-warm-earth/40 text-label-sm text-dark-on-secondary-container">
+                    Fictional sample data
+                  </span>
+                </div>
+
+                <!-- Village Pill -->
+                <div class="w-full rounded-md bg-dark-surface-container/80 border border-dark-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between">
+                  <div class="flex items-center gap-gutter-xs">
+                    <span class="material-symbols-outlined text-dark-secondary text-[18px]" aria-hidden="true">location_on</span>
+                    <span class="text-label-md text-muted-cream">Sample village (fictional)</span>
+                  </div>
+                  <span class="text-label-sm text-dark-primary">हिंदी / EN</span>
+                </div>
+
+                <!-- Oversized glowing microphone button & waveform -->
+                <div class="flex flex-col items-center gap-gutter-md my-gutter-md">
+                  <p class="font-headline text-title-md text-muted-cream text-center" data-design-text-token="title-md">
+                    Tap and ask in your voice
+                  </p>
+
+                  <!-- Waveform bars -->
+                  <div class="flex items-center justify-center gap-1.5 h-8" aria-hidden="true">
+                    <span class="w-1 h-3 rounded-full bg-crop-green/50"></span>
+                    <span class="w-1 h-6 rounded-full bg-crop-green/80"></span>
+                    <span class="w-1 h-8 rounded-full bg-crop-green"></span>
+                    <span class="w-1 h-5 rounded-full bg-crop-green/90"></span>
+                    <span class="w-1 h-7 rounded-full bg-crop-green"></span>
+                    <span class="w-1 h-4 rounded-full bg-crop-green/70"></span>
+                    <span class="w-1 h-6 rounded-full bg-crop-green/90"></span>
+                    <span class="w-1 h-3 rounded-full bg-crop-green/50"></span>
+                  </div>
+
+                  <!-- Glowing Mic Button -->
+                  <div class="relative flex items-center justify-center">
+                    <div class="absolute w-32 h-32 rounded-full bg-crop-green/25 blur-xl"></div>
+                    <div class="relative w-24 h-24 rounded-full bg-crop-green text-dark-on-primary-container flex items-center justify-center shadow-xl shadow-crop-green/40 ring-8 ring-crop-green/20">
+                      <span class="material-symbols-outlined text-[42px]" style="font-variation-settings: &#39;FILL&#39; 1;">mic</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sample spoken prompt inside phone -->
+                <div class="w-full rounded-md bg-dark-surface-container-low/90 border border-dark-outline-variant p-gutter-md text-center">
+                  <p class="text-label-md text-dark-on-surface-variant">“Mere gaon ke aas-paas hariyali kaisi hai?”</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 1: One simple question at a time (3 illustrated steps) -->
+      <section id="how-it-works" class="py-section border-b border-dark-outline-variant/40 bg-canopy-black">
+        <div class="max-w-7xl mx-auto px-page-margin lg:px-gutter-xl flex flex-col gap-gutter-xl">
+          <div class="max-w-2xl flex flex-col gap-gutter-sm">
+            <h2 class="font-display text-display-lg-mobile lg:text-display-lg text-muted-cream text-balance" data-design-text-token="display-lg">
+              One simple question at a time
+            </h2>
+            <p class="text-body-lg text-dark-on-surface-variant text-pretty" data-design-text-token="body-lg">
+              Built for busy hands and outdoor screens. No forms to fill, no complicated menus.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+            <!-- Step 1 -->
+            <article class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant overflow-hidden flex flex-col h-full">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCCCAFjV_489nQtcbmdqso16ehyCzVS3SSgAQlWrgJmcnGKXA8q8UTWh-J4xRHzA-TiXsbdWGaeYyBBgsu7v1PfFZDuIYWlx6LO2K4g7ccWFC6SnOh9_LrljWbYoiZO3JX757LW4kG-cDNEnW9AFu2wUS-a350f8_cv-QEiwD8_7GgOJh5pYTH277QzoqzSgml35YGL8HNHPY_RnWcq4lG85sK8KiY5t49jHixV-yxgb4oLz1ZEKJd-tYrd" alt="Farmer speaking into smartphone in a green field" class="w-full h-52 object-cover">
+              <div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
+                <span class="inline-flex self-start px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high text-dark-primary text-label-md">Step 1</span>
+                <h3 class="font-headline text-headline-md text-muted-cream" data-design-text-token="headline-md">Speak or type</h3>
+                <p class="text-body-md text-dark-on-surface-variant text-pretty" data-design-text-token="body-md">
+                  Tap the big microphone button and ask in Hindi, English, or Hinglish—or type if you prefer.
+                </p>
+              </div>
+            </article>
+
+            <!-- Step 2 -->
+            <article class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant overflow-hidden flex flex-col h-full">
+              <div class="h-52 bg-forest-base p-gutter-lg flex flex-col justify-center gap-gutter-sm border-b border-dark-outline-variant">
+                <span class="text-label-sm text-dark-secondary">I HEARD</span>
+                <p class="font-headline text-title-lg text-muted-cream">“Mere gaon mein hariyali kaisi hai?”</p>
+                <div class="flex gap-gutter-sm pt-gutter-xs">
+                  <span class="px-gutter-md py-gutter-xs rounded-full bg-crop-green text-dark-on-primary-container text-label-md font-semibold">Confirm</span>
+                  <span class="px-gutter-md py-gutter-xs rounded-full border border-dark-outline-variant text-muted-cream text-label-md">Try again</span>
+                </div>
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
+                <span class="inline-flex self-start px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high text-dark-primary text-label-md">Step 2</span>
+                <h3 class="font-headline text-headline-md text-muted-cream" data-design-text-token="headline-md">Confirm what AgriWise heard</h3>
+                <p class="text-body-md text-dark-on-surface-variant text-pretty" data-design-text-token="body-md">
+                  Check the exact words, your selected village, and reply language before we answer.
+                </p>
+              </div>
+            </article>
+
+            <!-- Step 3 -->
+            <article class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant overflow-hidden flex flex-col h-full">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrD5sLg3lkYcJ3A0NEtX4_CQQZegwEClrXAC_5oxX76PfuKJUvr12BFwCVyHV9oSzx7ylOZf8QZKdOAJDtTJ-EJz6SrbIUCvo5x1JbeJ53qmqc0bnp11jZSoqGC29S_5ZZ3jp-EZMbPhTLYYhAszvkNaivP2Owq0IHWezw57NtLbclb7y1vJX2LyPnavs3HiVrVjGexX4yg3BBOZY9-5rd7q6nh5sbg8tfofbkk2N7bHtYyFxCRi0gSwkBLpyeXTPhU" alt="Aerial satellite view of rural Indian village and surrounding green land" class="w-full h-52 object-cover">
+              <div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
+                <span class="inline-flex self-start px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high text-dark-primary text-label-md">Step 3</span>
+                <h3 class="font-headline text-headline-md text-muted-cream" data-design-text-token="headline-md">Get a clear answer</h3>
+                <p class="text-body-md text-dark-on-surface-variant text-pretty" data-design-text-token="body-md">
+                  Review a plain-language summary of greenery across the village area—never jargon.
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2 & 3: What AgriWise can tell you vs What it cannot tell you -->
+      <section id="what-it-shows" class="py-section border-b border-dark-outline-variant/40 bg-forest-base/40">
+        <div class="max-w-7xl mx-auto px-page-margin lg:px-gutter-xl grid grid-cols-1 lg:grid-cols-2 gap-gutter-xl items-stretch">
+          <!-- What AgriWise CAN tell you -->
+          <article class="rounded-lg bg-dark-surface-container/90 border border-crop-green/40 p-gutter-xl flex flex-col gap-gutter-lg h-full">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-11 h-11 rounded-full bg-crop-green/20 text-crop-green flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">check_circle</span>
+              </span>
+              <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-muted-cream" data-design-text-token="headline-lg">
+                What AgriWise can tell you
+              </h2>
+            </div>
+
+            <p class="text-body-lg text-dark-on-surface-variant text-pretty" data-design-text-token="body-lg">
+              AgriWise reports overall greenery measured across the <strong class="text-muted-cream">village area, not your field</strong>, on a specific satellite image date.
+            </p>
+
+            <ul class="flex flex-col gap-gutter-md text-body-md text-dark-on-surface-variant">
+              <li class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-crop-green text-[20px] mt-1" aria-hidden="true">eco</span>
+                <span>Whether greenery across the village area looks higher, steady, or lower on the image date.</span>
+              </li>
+              <li class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-crop-green text-[20px] mt-1" aria-hidden="true">park</span>
+                <span>Clear reminder that the village area can include trees, roads, and other land—not just crops.</span>
+              </li>
+              <li class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-crop-green text-[20px] mt-1" aria-hidden="true">calendar_today</span>
+                <span>Exact satellite image date and sky clarity in the optional source details drawer.</span>
+              </li>
+            </ul>
+          </article>
+
+          <!-- What AgriWise CANNOT tell you -->
+          <article class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-lg h-full">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-11 h-11 rounded-full bg-dark-secondary-container text-dark-secondary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">info</span>
+              </span>
+              <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-muted-cream" data-design-text-token="headline-lg">
+                What it cannot tell you
+              </h2>
+            </div>
+
+            <p class="text-body-lg text-dark-on-surface-variant text-pretty" data-design-text-token="body-lg">
+              Satellite views from space cannot inspect individual plants. We are honest about what this tool does not do:
+            </p>
+
+            <ul class="flex flex-col gap-gutter-md text-body-md text-dark-on-surface-variant">
+              <li class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-dark-secondary text-[20px] mt-1" aria-hidden="true">do_not_disturb_on</span>
+                <span>No individual-field crop health or disease diagnosis.</span>
+              </li>
+              <li class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-dark-secondary text-[20px] mt-1" aria-hidden="true">do_not_disturb_on</span>
+                <span>No irrigation advice or watering schedules.</span>
+              </li>
+              <li class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-dark-secondary text-[20px] mt-1" aria-hidden="true">do_not_disturb_on</span>
+                <span>No yield predictions, pesticide, or fertilizer recommendations.</span>
+              </li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- SECTION 4 & 5: Language & Accessibility + Privacy -->
+      <section id="languages" class="py-section border-b border-dark-outline-variant/40 bg-canopy-black">
+        <div class="max-w-7xl mx-auto px-page-margin lg:px-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+          <!-- Language & Accessibility -->
+          <div class="lg:col-span-7 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-lg">
+            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-muted-cream" data-design-text-token="headline-lg">
+              Speak naturally in Hindi, English, or mixed speech
+            </h2>
+            <p class="text-body-lg text-dark-on-surface-variant text-pretty" data-design-text-token="body-lg">
+              Mix Hindi and English words just like you do every day. Every button is large, high-contrast, and written in plain words with zero technical terms.
+            </p>
+            <div class="flex flex-wrap gap-gutter-sm">
+              <span class="px-gutter-lg py-gutter-sm rounded-full bg-dark-surface-container border border-crop-green/50 text-muted-cream text-label-lg">हिंदी (Hindi)</span>
+              <span class="px-gutter-lg py-gutter-sm rounded-full bg-dark-surface-container border border-dark-outline-variant text-muted-cream text-label-lg">English</span>
+              <span class="px-gutter-lg py-gutter-sm rounded-full bg-dark-surface-container border border-dark-outline-variant text-muted-cream text-label-lg">Hinglish (Mixed)</span>
+            </div>
+          </div>
+
+          <!-- Privacy Section -->
+          <div id="privacy" class="lg:col-span-5 rounded-lg bg-dark-surface-container border border-dark-outline-variant p-gutter-xl flex flex-col gap-gutter-lg">
+            <div class="w-12 h-12 rounded-full bg-crop-green/20 text-crop-green flex items-center justify-center">
+              <span class="material-symbols-outlined text-[26px]">lock</span>
+            </div>
+            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-muted-cream" data-design-text-token="headline-lg">
+              Your voice stays private
+            </h2>
+            <p class="text-body-lg text-dark-on-surface-variant text-pretty" data-design-text-token="body-lg">
+              Your voice recordings and question text are never saved or stored. Ask freely, confirm what you meant, and get your answer right away.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6: Strong Final CTA in deep-green visual block -->
+      <section class="py-section bg-forest-base border-b border-dark-outline-variant/50">
+        <div class="max-w-4xl mx-auto px-page-margin lg:px-gutter-xl text-center flex flex-col items-center gap-gutter-lg">
+          <h2 class="font-display text-display-lg-mobile lg:text-display-lg text-muted-cream text-balance" data-design-text-token="display-lg">
+            Ready to ask about your village area?
+          </h2>
+          <p class="text-body-lg text-dark-on-surface-variant max-w-2xl text-pretty" data-design-text-token="body-lg">
+            Try a sample village question in seconds—no account, no field boundary, and no complicated setup.
+          </p>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-gutter-md pt-gutter-sm w-full sm:w-auto">
+            <a href="#try-voice" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-xl py-gutter-md rounded-full bg-crop-green text-dark-on-primary-container font-label font-semibold shadow-lg shadow-crop-green/25 hover:bg-dark-primary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">mic</span>
+              <span data-design-text-token="label-lg">Start speaking</span>
+            </a>
+            <a href="#how-it-works" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-lg py-gutter-md rounded-full bg-dark-surface-container/80 backdrop-blur-md border border-dark-outline-variant text-muted-cream font-label font-semibold hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span data-design-text-token="label-lg">Try a sample question</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-canopy-black py-gutter-xl px-page-margin lg:px-gutter-xl">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-gutter-md text-label-md text-dark-on-surface-variant">
+        <span>AgriWise — Voice-first village-area greenery assistant</span>
+        <span>Village area, not your field • Privacy-first</span>
+      </div>
+    </footer>
+  </div>
+
+
+
+</body></html>

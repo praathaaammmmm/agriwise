@@ -1,0 +1,7 @@
+# Real-data-mode override: loads the local, gitignored config/real.env.
+# Copy .env.example to config/real.env and fill it in locally. Never commit it.
+# Until a satellite provider is approved, the api exits at startup in real-data mode.
+services:
+  api:
+    env_file:
+      - config/real.env

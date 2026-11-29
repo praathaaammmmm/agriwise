@@ -1,0 +1,4 @@
+# Operator-only fetch image. rasterio (BSD-3-Clause) bundles GDAL (MIT/X) and PROJ (MIT) in its wheel.
+rasterio==1.4.3
+numpy>=1.26,<3
+pytest>=8,<9

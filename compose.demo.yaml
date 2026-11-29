@@ -1,0 +1,5 @@
+# Demo-mode override: loads config/demo.env (DATA_MODE=demo only, no secrets).
+services:
+  api:
+    env_file:
+      - config/demo.env

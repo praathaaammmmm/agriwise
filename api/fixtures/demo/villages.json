@@ -1,0 +1,11 @@
+{
+  "_note": "FICTIONAL SAMPLE DATA. 'Sample village' does not exist. It has no real location or boundary and is not linked to any farmer.",
+  "villages": [
+    {
+      "village_id": "sample-village",
+      "name_en": "Sample village (fictional)",
+      "name_hi": "नमूना गाँव (काल्पनिक)",
+      "aliases": ["sample village", "sample gaon", "sample gaanv", "namuna gaon", "namuna gaanv", "नमूना गाँव", "नमूना गांव", "सैंपल गाँव", "सैंपल गांव"]
+    }
+  ]
+}

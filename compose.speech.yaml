@@ -1,0 +1,20 @@
+# Local speech-to-text override (Stage 2; PLAN.md section 5b). Use with a mode file and the "speech" profile:
+#   docker compose -f docker-compose.yml -f compose.demo.yaml -f compose.speech.yaml --profile speech up -d
+# - The api uses the internal AgriWise speech service instead of the simulated stub.
+# - The speech service stays on the internal-only `speech_internal` network (no internet, no published ports)
+#   and loads the Whisper small model read-only from ./models. It never downloads anything.
+# - Text-to-speech stays disabled; no cloud or browser speech services.
+services:
+  api:
+    environment:
+      SPEECH_ENGINE: local
+      SPEECH_URL: http://speech:9000
+    depends_on:
+      - speech
+
+  speech:
+    environment:
+      HF_HUB_OFFLINE: "1"
+      STT_MODEL_DIR: /models/faster-whisper-small
+      STT_DEVICE: cpu
+      STT_COMPUTE_TYPE: int8

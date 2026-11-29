@@ -1,0 +1,25 @@
+# TEMPORARY development-only Whisper vs Qwen3-ASR comparison. Off unless this file is used.
+#   docker compose -f docker-compose.yml -f compose.demo.yaml -f compose.speech.yaml -f compose.compare.yaml \
+#     --profile speech --profile compare up -d
+# - api: SPEECH_COMPARE=1 sends the same in-memory 16 kHz PCM clip to both engines and returns both
+#   transcripts. Confirm continues with Whisper's transcript. Nothing is stored or logged.
+# - speech-qwen: internal-only network, no published ports, model mounted read-only, offline settings.
+#   Local test only: do not publish or redistribute this image.
+services:
+  api:
+    environment:
+      SPEECH_COMPARE: "1"
+      QWEN_URL: http://speech-qwen:9001
+
+  speech-qwen:
+    build: ./speech-qwen
+    image: agriwise-speech-qwen-svc:local-test
+    profiles: ["compare"]
+    networks:
+      - speech_internal
+    volumes:
+      - ./models/qwen3-asr-0.6b-hf:/models/qwen3-asr-0.6b-hf:ro
+    environment:
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      USE_HUB_KERNELS: "0"

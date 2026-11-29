@@ -1,0 +1,8 @@
+# Speech-to-text only. Installed at image build time (needs A3 approval: network download).
+# faster-whisper pulls in ctranslate2, PyAV (av), tokenizers, onnxruntime (for VAD) and huggingface-hub.
+faster-whisper==1.1.0
+# faster-whisper 1.1.0 imports requests at load time but does not declare it (Apache-2.0).
+requests
+# faster-whisper 1.1.0 calls av.open(..., metadata_errors=...); PyAV removed that argument in v19.0.0
+# (PyAV CHANGELOG.rst, v19.0.0 "Major"). Keep PyAV below 19 (BSD-3-Clause).
+av>=11,<19

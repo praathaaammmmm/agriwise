@@ -1,0 +1,19 @@
+{
+  "_note": "FICTIONAL SAMPLE VALUES – not from satellite imagery. Invented for demo mode only; they never satisfy the real-data target.",
+  "observations": [
+    {
+      "village_id": "sample-village",
+      "provenance": "demo",
+      "source": "AgriWise fictional sample fixture",
+      "source_id": "fictional-sample-ndvi-001",
+      "label": "Fictional sample value – not from satellite imagery",
+      "observed_at": "2026-11-01",
+      "metric": "NDVI",
+      "ndvi_mean": 0.62,
+      "cloud_fraction": 0.05,
+      "valid_pixel_fraction": 0.95,
+      "quality_flag": "good",
+      "includes_non_crop_land": true
+    }
+  ]
+}
