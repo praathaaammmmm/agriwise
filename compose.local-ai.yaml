@@ -1,0 +1,38 @@
+# Local voice-to-answer MVP (PLAN.md 5e). Use with the real-data and Qwen files:
+#   docker compose -f docker-compose.yml -f compose.real.yaml -f compose.qwen.yaml -f compose.local-ai.yaml \
+#     --profile qwen --profile localai up -d
+# - api: real-data mode reads the operator snapshot (read-only); local LLM and TTS on the internal network.
+# - llm: llama.cpp server + Qwen3-4B GGUF (Apache-2.0), model read-only, logging disabled, no internet.
+# - tts: Piper (engine GPL-3.0-or-later; LOCAL IMAGE ONLY, never published), voices read-only, no internet.
+# Audio, prompts and question text are never stored, cached or logged.
+services:
+  api:
+    environment:
+      SNAPSHOT_PATH: /srv/data/snapshot.json
+      LLM_URL: http://llm:8080
+      TTS_URL: http://tts:9002
+    volumes:
+      # The validated snapshot and its optional static satellite PNG are read-only together.
+      - ./data/snapshots:/srv/data:ro
+    depends_on:
+      - llm
+      - tts
+
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    profiles: ["localai"]
+    command: ["-m", "/models/Qwen3-4B-Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "8080",
+              "-c", "4096", "--jinja", "--log-disable", "--no-slots"]
+    networks:
+      - speech_internal
+    volumes:
+      - ./models/qwen3-4b-gguf:/models:ro
+
+  tts:
+    build: ./tts
+    image: agriwise-tts:local
+    profiles: ["localai"]
+    networks:
+      - speech_internal
+    volumes:
+      - ./models/piper:/models/piper:ro

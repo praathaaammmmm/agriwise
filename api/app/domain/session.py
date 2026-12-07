@@ -26,6 +26,15 @@ class Session:
     observations: dict = field(default_factory=dict)
     readbacks: dict = field(default_factory=dict)
     answers: dict = field(default_factory=dict)
+    # Farmer profile and fields (session memory only; deleted with the session).
+    profile: dict = field(default_factory=dict)
+    fields: dict = field(default_factory=dict)
+    # Several farmer profiles on one device/session (e.g. a family phone). `profile`, `fields`, `log` and
+    # `saved` always hold the ACTIVE farmer's data; `farmers` keeps every farmer's data by id.
+    farmers: dict = field(default_factory=dict)
+    active_farmer: str | None = None
+    log: list = field(default_factory=list)
+    saved: list = field(default_factory=list)   # opt-in saved questions (consent C5 only)
 
 
 def is_expired(session: Session, now: float, expiry_seconds: int = EXPIRY_SECONDS) -> bool:

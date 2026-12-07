@@ -13,6 +13,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import fetch_snapshot as f  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _ee_project(monkeypatch):
+    monkeypatch.setenv(f.EE_PROJECT_ENV, "test-project")
+
+
 def test_square_is_about_1_5_km():
     w, s, e, n = f.square_bounds()
     assert math.isclose((n - s) * 111.32, 1.5, rel_tol=1e-6)
@@ -106,21 +111,118 @@ def test_fetch_weather_mocked(monkeypatch):
     assert report["parameters_verified"] is True and "NASA" in section["credit"]
 
 
-def test_fetch_ndvi_mocked(monkeypatch):
-    asset = lambda: {"href": "x.tif", "raster:bands": [{"scale": 1e-4, "offset": -0.1}]}
-    items = {"features": [
-        {"id": "S2_B", "properties": {"datetime": "2026-11-20T05:30:00Z"}, "assets": {"red": asset(), "nir": asset(), "scl": asset()}},
-        {"id": "S2_A", "properties": {"datetime": "2026-10-20T05:30:00Z"}, "assets": {"red": asset(), "nir": asset(), "scl": asset()}},
-    ]}
-    monkeypatch.setattr(f, "_http", lambda url, *a, **k: json.dumps(items).encode())
-    reads = iter([np.full((3, 3), 2000), np.full((3, 3), 4000), np.full((3, 3), 4)] * 2)
-    monkeypatch.setattr(f, "_read_window", lambda *a, **k: (next(reads), {}, {}))
-    newest, earlier, report = f.fetch_ndvi(f.square_bounds(), date(2026, 11, 29))
-    assert newest["scene_id"] == "S2_B" and earlier["scene_id"] == "S2_A"
-    assert newest["credit"] == "Contains modified Copernicus Sentinel data 2026"
-    assert report == {"scenes_found": 2, "scenes_read": 2}
+def test_earth_engine_result_is_validated_and_attributed():
+    got = f._ee_candidate({"scene_id": "20261120T052111_foo", "observed_at": "2026-11-20",
+                           "ndvi_mean": 0.4, "cloud_fraction": 0.1,
+                           "valid_pixel_fraction": 0.9, "pixel_count": 22500})
+    assert got["credit"] == "Contains modified Copernicus Sentinel data 2026"
+    assert "Google Earth Engine" in got["source"] and f.EE_COLLECTION in got["source"]
 
 
-def test_band_scale_required():
-    with pytest.raises(ValueError):
-        f._band_scale({"raster:bands": [{}]})
+@pytest.mark.parametrize("result", [None, {}, {"scene_id": "x"},
+                                      {"scene_id": "x", "observed_at": "bad", "ndvi_mean": 0,
+                                       "cloud_fraction": 0, "valid_pixel_fraction": 1, "pixel_count": 1},
+                                      {"scene_id": "x", "observed_at": "2026-11-20", "ndvi_mean": 2,
+                                       "cloud_fraction": 0, "valid_pixel_fraction": 1, "pixel_count": 1}])
+def test_earth_engine_malformed_results_are_rejected(result):
+    assert f._ee_candidate(result) is None
+
+
+def test_earth_engine_fetch_with_no_imagery_is_unavailable(monkeypatch):
+    class EmptyCollection:
+        def filterBounds(self, *_): return self
+        def filterDate(self, *_): return self
+        def filter(self, *_): return self
+        def sort(self, *_): return self
+        def limit(self, *_): return self
+        def size(self): return self
+        def getInfo(self): return 0
+        def toList(self, *_): return self
+    class FakeEE:
+        ImageCollection = lambda *_: EmptyCollection()
+        Geometry = type("Geometry", (), {"Rectangle": staticmethod(lambda *_a, **_k: object())})
+        Filter = type("Filter", (), {"lte": staticmethod(lambda *_: object())})
+        Initialize = staticmethod(lambda **_: None)
+    newest, earlier, report = f.fetch_ndvi(f.square_bounds(), date(2026, 11, 29), FakeEE)
+    assert (newest, earlier) == (None, None)
+    assert report == {"scenes_found": 0, "dates_read": 0, "provider": "google_earth_engine", "footprint_fraction": {}}
+
+
+def test_true_color_export_rejects_non_png_without_writing(monkeypatch, tmp_path):
+    class Band:
+        def neq(self, *_): return self
+        def And(self, *_): return self
+    class Image:
+        def select(self, *_): return self
+        def neq(self, *_): return self
+        def And(self, *_): return self
+        def updateMask(self, *_): return self
+        def clip(self, *_): return self
+        def visualize(self, **_): return self
+        def getThumbURL(self, *_): return "https://example.invalid/thumb"
+    class FakeEE:
+        Initialize = staticmethod(lambda **_: None)
+        Image = staticmethod(lambda *_: Image())
+        Geometry = type("Geometry", (), {"Rectangle": staticmethod(lambda *_a, **_k: object())})
+    monkeypatch.setattr(f, "_http", lambda *_a, **_k: b"not a png")
+    out = tmp_path / "satellite-padhana.png"
+    assert f.export_true_color("scene", f.square_bounds(), out, FakeEE) is False
+    assert not out.exists()
+
+
+def test_earth_engine_requires_an_explicit_project(monkeypatch):
+    monkeypatch.delenv(f.EE_PROJECT_ENV, raising=False)
+    calls = []
+    class FakeEE:
+        Initialize = staticmethod(lambda **k: calls.append(k))
+    with pytest.raises(f.EEConfigError) as e:
+        f.fetch_ndvi(f.square_bounds(), date(2026, 11, 29), FakeEE)
+    assert calls == [] and f.EE_PROJECT_ENV in str(e.value)
+
+
+def test_earth_engine_initialises_with_the_configured_project(monkeypatch):
+    seen = {}
+    class FakeEE:
+        @staticmethod
+        def Initialize(**k):
+            seen.update(k)
+            raise RuntimeError("stop here")
+    with pytest.raises(RuntimeError):
+        f.fetch_ndvi(f.square_bounds(), date(2026, 11, 29), FakeEE)
+    assert seen == {"project": "test-project"}
+
+
+def test_preflight_is_offline_and_prints_no_values(monkeypatch, tmp_path):
+    key = tmp_path / "key.json"
+    key.write_text("{}")
+    monkeypatch.setenv(f.EE_PROJECT_ENV, "secret-project-id")
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(key))
+    out = f.preflight()
+    text = json.dumps(out)
+    assert out["project_configured"] is True and out["service_account_key_file_present"] is True
+    assert out["contacted_google"] is False
+    assert "secret-project-id" not in text and str(key) not in text and str(tmp_path) not in text
+
+
+def test_preflight_reports_missing_setup(monkeypatch):
+    monkeypatch.delenv(f.EE_PROJECT_ENV, raising=False)
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+    out = f.preflight()
+    assert out["project_configured"] is False and out["service_account_key_file_present"] is False
+
+
+def test_service_account_key_is_used_when_configured(monkeypatch, tmp_path):
+    key = tmp_path / "k.json"
+    key.write_text("{}")
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(key))
+    seen = {}
+    class FakeEE:
+        @staticmethod
+        def ServiceAccountCredentials(email, key_file):
+            seen["key_file"] = key_file
+            return "creds"
+        @staticmethod
+        def Initialize(**k):
+            seen.update(k)
+    f.init_ee(FakeEE)
+    assert seen == {"key_file": str(key), "credentials": "creds", "project": "test-project"}

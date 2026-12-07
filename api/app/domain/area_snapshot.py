@@ -34,6 +34,7 @@ SOILGRIDS_DEPTHS = ("0-5cm", "5-15cm", "15-30cm", "30-60cm", "60-100cm", "100-20
 SOILGRIDS_STATS = ("mean", "Q0.05", "Q0.5", "Q0.95")
 
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_IMAGE_FILE = re.compile(r"^satellite-[a-z0-9-]+\.png$")
 
 
 class SnapshotError(Exception):
@@ -74,7 +75,11 @@ def _ndvi(sec) -> dict | None:
     if not isinstance(sec, dict):
         return None
     observed = _date(sec.get("observed_at"))
-    ok = (observed is not None and _text(sec.get("scene_id")) and _text(sec.get("source"))
+    # Real satellite observations are accepted only from the operator's Earth Engine path.
+    # This prevents an older Earth Search snapshot becoming an active real-data source.
+    ok = (observed is not None and _text(sec.get("scene_id"))
+          and isinstance(sec.get("source"), str) and "Google Earth Engine" in sec["source"]
+          and "COPERNICUS/S2_SR_HARMONIZED" in sec["source"]
           and _num(sec.get("ndvi_mean"), -1, 1) and _num(sec.get("cloud_fraction"), 0, 1)
           and _num(sec.get("valid_pixel_fraction"), 0, 1) and _num(sec.get("pixel_count"), 1)
           and sec.get("credit") == copernicus_credit(observed.year))
@@ -82,6 +87,25 @@ def _ndvi(sec) -> dict | None:
         return None
     return {k: sec[k] for k in ("scene_id", "source", "observed_at", "ndvi_mean", "cloud_fraction",
                                  "valid_pixel_fraction", "pixel_count", "credit")}
+
+
+def _satellite_image(sec, ndvi: dict | None) -> dict | None:
+    """Accept only the static image generated from the same validated EE scene as NDVI.
+
+    The filename is deliberately relative and tightly constrained. The API resolves it next to
+    the snapshot; no URL, browser-side Earth Engine call, or arbitrary local path is accepted.
+    """
+    if not isinstance(sec, dict) or not ndvi:
+        return None
+    file_name, observed = sec.get("file"), _date(sec.get("observed_at"))
+    if not (isinstance(file_name, str) and _IMAGE_FILE.fullmatch(file_name) and observed
+            and sec.get("scene_id") == ndvi["scene_id"] and sec.get("observed_at") == ndvi["observed_at"]
+            and sec.get("source") == ndvi["source"] and sec.get("credit") == ndvi["credit"]
+            and sec.get("bands") == ["B4", "B3", "B2"] and sec.get("cloud_shadow_masked") is True):
+        return None
+    return {"file": file_name, "scene_id": ndvi["scene_id"], "observed_at": ndvi["observed_at"],
+            "source": ndvi["source"], "credit": ndvi["credit"], "bands": ["B4", "B3", "B2"],
+            "cloud_shadow_masked": True}
 
 
 def _soil(sec) -> dict | None:
@@ -157,9 +181,11 @@ def validate(raw) -> dict:
     if _date(raw.get("fetched_on")) is None:
         raise SnapshotError("SNAPSHOT_SCHEMA")
     sections = raw.get("sections") if isinstance(raw.get("sections"), dict) else {}
+    ndvi = _ndvi(sections.get("ndvi"))
     checked = {
-        "ndvi": _ndvi(sections.get("ndvi")),
+        "ndvi": ndvi,
         "ndvi_previous": _ndvi(sections.get("ndvi_previous")),
+        "satellite_image": _satellite_image(sections.get("satellite_image"), ndvi),
         "soil": _soil(sections.get("soil")),
         "land_cover": _land_cover(sections.get("land_cover")),
         "weather": _weather(sections.get("weather")),

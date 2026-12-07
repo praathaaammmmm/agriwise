@@ -1,0 +1,18 @@
+# GPU override for the local LLM only (RTX 5080). Add AFTER compose.local-ai.yaml:
+#   docker compose -f docker-compose.yml -f compose.demo.yaml -f compose.qwen.yaml -f compose.local-ai.yaml \
+#     -f compose.local-ai-gpu.yaml --profile qwen --profile localai up -d --no-build --pull never --no-deps --force-recreate llm
+# Rollback to CPU: run the same command WITHOUT this file (the CPU image ghcr.io/ggml-org/llama.cpp:server stays installed).
+# Same Qwen3-4B GGUF (read-only), same settings, internal-only network, request logging disabled; adds full layer
+# offload (-ngl 99). Benchmarked 2026-11-29: identical classifications, ~0.11 s vs ~2.9 s per classification on CPU.
+services:
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda13
+    command: ["-m", "/models/Qwen3-4B-Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "8080",
+              "-c", "4096", "--jinja", "--log-disable", "--no-slots", "-ngl", "99"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

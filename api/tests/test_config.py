@@ -23,6 +23,11 @@ def test_real_mode_with_unapproved_provider_fails():
         load_settings({"DATA_MODE": "real", "SATELLITE_PROVIDER": "some-provider"})
 
 
+def test_real_mode_accepts_google_earth_engine_snapshot_provider():
+    settings = load_settings({"DATA_MODE": "real", "SATELLITE_PROVIDER": "google_earth_engine"})
+    assert settings.satellite_provider == "google_earth_engine"
+
+
 def test_error_message_never_echoes_values():
     with pytest.raises(ConfigError) as exc:
         load_settings({"DATA_MODE": "real", "SATELLITE_PROVIDER": "secret-ish-value"})

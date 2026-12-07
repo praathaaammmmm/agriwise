@@ -8,9 +8,11 @@ from typing import Mapping
 
 VALID_MODES = ("real", "demo")
 
-# Satellite providers approved in PLAN.md. None are approved yet, so real-data
-# mode cannot start. Add an ID here only after it is recorded as Approved.
-APPROVED_SATELLITE_PROVIDERS: frozenset[str] = frozenset()
+# The API makes no Google calls. This records the source of its read-only operator snapshot.
+APPROVED_SATELLITE_PROVIDERS: frozenset[str] = frozenset({
+    "google_earth_engine",
+})
+DEFAULT_SNAPSHOT_PATH = "/srv/data/snapshot.json"
 
 
 class ConfigError(Exception):
@@ -31,6 +33,11 @@ class Settings:
     # TEMPORARY development-only Whisper vs Qwen comparison. Off unless SPEECH_COMPARE=1.
     speech_compare: bool = False
     qwen_url: str = "http://speech-qwen:9001"
+    # Real-data mode: the operator snapshot file (read-only).
+    snapshot_path: str = DEFAULT_SNAPSHOT_PATH
+    # Optional local LLM (llama.cpp) and local TTS (Piper). None means not used.
+    llm_url: str | None = None
+    tts_url: str | None = None
 
 
 def _speech(env: Mapping[str, str]) -> tuple[str, str]:
@@ -50,10 +57,15 @@ def _compare(env: Mapping[str, str], engine: str) -> tuple[bool, str]:
     return flag == "1", env.get("QWEN_URL") or "http://speech-qwen:9001"
 
 
+def _local_ai(env: Mapping[str, str]) -> dict:
+    return {"llm_url": env.get("LLM_URL") or None, "tts_url": env.get("TTS_URL") or None}
+
+
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     env = os.environ if env is None else env
     engine, speech_url = _speech(env)
     compare, qwen_url = _compare(env, engine)
+    ai = _local_ai(env)
     mode = env.get("DATA_MODE")
     if mode not in VALID_MODES:
         raise ConfigError(
@@ -63,7 +75,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     if mode == "demo":
         return Settings(data_mode="demo", satellite_provider=None,
                         speech_engine=engine, speech_url=speech_url,
-                        speech_compare=compare, qwen_url=qwen_url)
+                        speech_compare=compare, qwen_url=qwen_url, **ai)
 
     provider = env.get("SATELLITE_PROVIDER") or None
     if provider is None:
@@ -71,8 +83,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     if provider not in APPROVED_SATELLITE_PROVIDERS:
         raise ConfigError(
             "Real-data mode requires an approved satellite provider. "
-            "No satellite provider is approved yet (see PLAN.md)."
+            "SATELLITE_PROVIDER is not one of the approved providers (see PLAN.md)."
         )
     return Settings(data_mode="real", satellite_provider=provider,
                     speech_engine=engine, speech_url=speech_url,
-                    speech_compare=compare, qwen_url=qwen_url)
+                    speech_compare=compare, qwen_url=qwen_url,
+                    snapshot_path=env.get("SNAPSHOT_PATH") or DEFAULT_SNAPSHOT_PATH, **ai)

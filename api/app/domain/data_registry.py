@@ -28,15 +28,17 @@ DATA_TYPES = (
     "irrigation_water",
     "soil_tests_npk",
     "weather_forecast",
+    "crop_calendar",
 )
 
 ALWAYS_UNAVAILABLE = {
     "market_prices": "NO_VERIFIED_SOURCE",       # data.gov.in / Agmarknet access not verified
-    "district_yield": "NO_VERIFIED_SOURCE",      # data.gov.in / DES APY access not verified
+    "district_yield": "SOURCE_OUTDATED",         # data.gov.in district dataset ends 2012, states no units (checked 2026-11-30)
     "crop_type": "NO_OPEN_SOURCE",               # no open village-level crop map
     "irrigation_water": "NO_INTEGRATED_SOURCE",
     "soil_tests_npk": "NO_INTEGRATED_SOURCE",    # SoilGrids has no P or K; no measured soil tests
-    "weather_forecast": "OUT_OF_SCOPE",          # past weather only; no forecasts
+    "weather_forecast": "NO_INTEGRATED_SOURCE",  # answered live by Open-Meteo when configured (see grounded.answer)
+    "crop_calendar": "NO_VERIFIED_SOURCE",       # no official HAU/Agri Haryana calendar could be verified (2026-11-30)
 }
 
 LABELS = {
@@ -91,8 +93,9 @@ def _real_entries(snapshot: dict | None) -> dict[str, Entry]:
         out["satellite_ndvi"] = Entry(
             "satellite_ndvi", "available", "real", label=LABELS["satellite_ndvi"],
             source=ndvi["source"], credit=ndvi["credit"],
-            values={k: ndvi[k] for k in ("scene_id", "observed_at", "ndvi_mean", "cloud_fraction",
-                                          "valid_pixel_fraction", "pixel_count")})
+            values={**{k: ndvi[k] for k in ("scene_id", "observed_at", "ndvi_mean", "cloud_fraction",
+                                             "valid_pixel_fraction", "pixel_count")},
+                    **({"satellite_image": s["satellite_image"]} if s.get("satellite_image") else {})})
     if ndvi and prev:
         out["ndvi_dates_side_by_side"] = Entry(
             "ndvi_dates_side_by_side", "available", "real", label=LABELS["ndvi_dates_side_by_side"],
@@ -123,17 +126,26 @@ def _real_entries(snapshot: dict | None) -> dict[str, Entry]:
     return out
 
 
-def build(data_mode: str, *, demo_observation: dict | None = None, snapshot: dict | None = None) -> list[Entry]:
-    """One entry per data type, in DATA_TYPES order. Demo and real sources are never mixed."""
+HELD: dict[str, str] = {}
+
+
+def build(data_mode: str, *, demo_observation: dict | None = None, snapshot: dict | None = None,
+          held: dict[str, str] | None = None) -> list[Entry]:
+    """One entry per data type, in DATA_TYPES order. Demo and real sources are never mixed.
+    Real mode exposes only validated saved snapshot sections; it never performs provider calls."""
     if data_mode == "demo":
         found = _demo_entries(demo_observation)
+        held = held or {}
     elif data_mode == "real":
         found = _real_entries(snapshot)
+        held = HELD if held is None else held
     else:
         raise ValueError("data_mode must be 'demo' or 'real'")
     entries = []
     for t in DATA_TYPES:
-        if t in ALWAYS_UNAVAILABLE:
+        if t in held:
+            entries.append(_unavailable(t, held[t]))
+        elif t in ALWAYS_UNAVAILABLE:
             entries.append(_unavailable(t, ALWAYS_UNAVAILABLE[t]))
         elif t in found:
             entries.append(found[t])

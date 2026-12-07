@@ -16,10 +16,14 @@ C1 = "field_processing"
 C2 = "satellite"
 C3 = "stt"
 C4 = "tts_external"
+C5 = "question_history"   # opt-in: keep my questions and answers in this session's history
+C5_NOTICE_VERSION = "c5-v1"
+C6 = "external_map_tiles"
+C6_NOTICE_VERSION = "c6-v1"
 
-C1_NOTICE_VERSION = "c1-v4"
+C1_NOTICE_VERSION = "c1-v6"  # distinguishes farmer-data processing from the voice-question flow
 C3_NOTICE_VERSION = "c3-v2"
-AVAILABLE = {C1: C1_NOTICE_VERSION, C3: C3_NOTICE_VERSION}
+AVAILABLE = {C1: C1_NOTICE_VERSION, C3: C3_NOTICE_VERSION, C5: C5_NOTICE_VERSION, C6: C6_NOTICE_VERSION}
 
 
 @dataclass
@@ -56,10 +60,18 @@ def withdraw(session: Session, consent_type: str, now: float) -> bool:
     if record is None or record.withdrawn_at is not None:
         return False
     record.withdrawn_at = now
+    if consent_type == C5:
+        # Withdrawing question saving deletes every saved question and answer for every farmer.
+        session.saved.clear()
+        for f in session.farmers.values():
+            f.get("saved", []).clear()
     if consent_type == C1:
         # Withdrawing C1 deletes the area and all data derived from it.
         session.areas.clear()
         session.observations.clear()
         session.readbacks.clear()
         session.answers.clear()
+        # Farm data was given under C1: profiles, fields, readings, logs and saved questions go too.
+        session.farmers.clear(); session.fields.clear(); session.profile.clear()
+        session.log.clear(); session.saved.clear(); session.active_farmer = None
     return True

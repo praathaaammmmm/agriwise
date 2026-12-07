@@ -19,6 +19,16 @@ class ConsentRequest(BaseModel):
     notice_version: str
 
 
+@router.get("/sessions/current/consents")
+def current_consents(request: Request, authorization: str | None = Header(default=None)):
+    resolved = session_or_error(request, authorization, farmer_action=False)
+    if isinstance(resolved, JSONResponse):
+        return resolved
+    _, session = resolved
+    return {key: {"notice_version": value.notice_version, "current": consent.has_current(session, key, value.notice_version)}
+            for key, value in session.consents.items()}
+
+
 @router.post("/sessions/current/consents", status_code=201)
 def grant_consent(body: ConsentRequest, request: Request,
                   authorization: str | None = Header(default=None)):

@@ -5,8 +5,8 @@ the approved sources over the 1.5 km demo square, keeps everything in memory, an
 validated JSON snapshot. No imagery is saved. No farmer data is involved. Coordinates are
 never printed; only counts, dates and byte totals are reported.
 
-Approved sources (operator-only): Element 84 Earth Search + AWS `sentinel-cogs` (Sentinel-2
-L2A), AWS `esa-worldcover` (WorldCover 2021 v200), ISRIC SoilGrids WCS, NASA POWER daily API.
+Approved sources (operator-only): Google Earth Engine `COPERNICUS/S2_SR_HARMONIZED`, AWS
+`esa-worldcover` (WorldCover 2021 v200), ISRIC SoilGrids WCS, NASA POWER daily API.
 
 Unverified details are verified from the source responses at run time; if a check fails, that
 section is written as unverified (and the AgriWise loader then treats it as unavailable):
@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import math
 import sys
+from pathlib import Path
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -37,7 +38,7 @@ WEATHER_DAYS = 30
 TIMEOUT = 60
 UA = "agriwise-operator-fetch/1"         # generic client name; no personal details
 
-EARTH_SEARCH = "https://earth-search.aws.element84.com/v1/search"
+EE_COLLECTION = "COPERNICUS/S2_SR_HARMONIZED"
 WORLDCOVER_BUCKET = "https://esa-worldcover.s3.eu-central-1.amazonaws.com"
 SOILGRIDS_WCS = "https://maps.isric.org/mapserv?map=/map/{prop}.map"
 POWER = "https://power.larc.nasa.gov/api/temporal/daily/point"
@@ -77,7 +78,7 @@ def square_bounds(lat: float = LAT, lon: float = LON, km: float = SQUARE_KM) -> 
     return (lon - dlon, lat - dlat, lon + dlon, lat + dlat)
 
 
-def ndvi_stats(red, nir, scl, red_scale, red_offset, nir_scale, nir_offset) -> dict:
+def ndvi_stats(red, nir, scl, red_scale=0.0001, red_offset=0, nir_scale=0.0001, nir_offset=0) -> dict:
     """NDVI mean over clear pixels, plus cloud and valid fractions, from same-shape arrays."""
     import numpy as np
 
@@ -200,13 +201,6 @@ def _http(url: str, data: bytes | None = None, headers: dict | None = None) -> b
         return r.read()
 
 
-def _band_scale(asset: dict) -> tuple[float, float]:
-    rb = (asset.get("raster:bands") or [{}])[0]
-    if "scale" not in rb or "offset" not in rb:
-        raise ValueError("asset has no stated scale/offset")
-    return float(rb["scale"]), float(rb["offset"])
-
-
 def _read_window(href: str, bounds, out_shape=None):
     import rasterio
     from rasterio.warp import transform_bounds
@@ -222,38 +216,206 @@ def _read_window(href: str, bounds, out_shape=None):
         return ds.read(1, **kw), ds.tags(), (ds.tags(1) if ds.count else {})
 
 
-def fetch_ndvi(bounds, today: date) -> tuple[dict | None, dict | None, dict]:
-    start = (today - timedelta(days=WINDOW_DAYS)).isoformat()
-    body = {"collections": ["sentinel-2-l2a"], "bbox": list(bounds),
-            "datetime": f"{start}T00:00:00Z/{today.isoformat()}T23:59:59Z",
-            "query": {"eo:cloud_cover": {"lte": MAX_SCENE_CLOUD}},
-            "sortby": [{"field": "properties.datetime", "direction": "desc"}], "limit": 50}
-    items = json.loads(_http(EARTH_SEARCH, json.dumps(body).encode(), {"Content-Type": "application/json"})).get("features", [])
-    report = {"scenes_found": len(items), "scenes_read": 0}
-    candidates = []
-    for it in items:
-        a = it.get("assets", {})
-        if not all(k in a for k in ("red", "nir", "scl")):
-            continue
+def _ee_candidate(properties: dict) -> dict | None:
+    """Validate the small server-side Earth Engine result before it reaches a snapshot."""
+    if not isinstance(properties, dict):
+        return None
+    try:
+        scene_id, observed = properties["scene_id"], properties["observed_at"]
+        if not isinstance(scene_id, str) or not scene_id or not isinstance(observed, str):
+            return None
+        date.fromisoformat(observed)
+        st = {k: properties[k] for k in ("ndvi_mean", "cloud_fraction", "valid_pixel_fraction", "pixel_count")}
+        if (not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in st.values())
+                or not -1 <= st["ndvi_mean"] <= 1 or not 0 <= st["cloud_fraction"] <= 1
+                or not 0 <= st["valid_pixel_fraction"] <= 1 or st["pixel_count"] < 1):
+            return None
+    except (KeyError, TypeError, ValueError):
+        return None
+    return {"scene_id": scene_id, "observed_at": observed, **{k: round(float(v), 4) if k != "pixel_count" else int(v)
+            for k, v in st.items()}, "source": "Google Earth Engine: Sentinel-2 MSI Level-2A Harmonized surface reflectance (COPERNICUS/S2_SR_HARMONIZED)",
+            "credit": f"Contains modified Copernicus Sentinel data {observed[:4]}"}
+
+
+# --- Earth Engine project and readiness (no credentials in code, Git, logs or output) ---------------
+# The authorised Cloud project ID comes only from the operator's environment. Credentials come from the
+# operator's own Earth Engine sign-in or a service-account key file outside the repository
+# (GOOGLE_APPLICATION_CREDENTIALS). Neither value is ever printed; only yes/no facts are reported.
+EE_PROJECT_ENV = "AGRIWISE_EE_PROJECT"
+
+
+class EEConfigError(RuntimeError):
+    """Earth Engine is not configured. The message names the missing setting, never a value."""
+
+
+def ee_project() -> str:
+    import os
+    project = (os.environ.get(EE_PROJECT_ENV) or "").strip()
+    if not project:
+        raise EEConfigError(f"{EE_PROJECT_ENV} is not set: an authorised, Earth Engine-registered Cloud project is required")
+    return project
+
+
+def init_ee(ee_module) -> None:
+    """Initialise Earth Engine against the operator's registered project only. A service-account
+    key named by GOOGLE_APPLICATION_CREDENTIALS (mounted read-only; never printed) is used when
+    set, because the Earth Engine client does not pick it up on its own."""
+    import os
+    key = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
+    if key and Path(key).is_file():
+        creds = ee_module.ServiceAccountCredentials(None, key_file=key)
+        ee_module.Initialize(credentials=creds, project=ee_project())
+    else:
+        ee_module.Initialize(project=ee_project())
+
+
+def preflight() -> dict:
+    """Offline readiness check. Never contacts Google and never prints a project ID, key or path."""
+    import importlib.util
+    import os
+    creds = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS") or ""
+    user_creds = Path(os.path.expanduser("~/.config/earthengine/credentials"))
+    return {
+        "earthengine_api_installed": importlib.util.find_spec("ee") is not None,
+        "project_configured": bool((os.environ.get(EE_PROJECT_ENV) or "").strip()),
+        "service_account_key_file_present": bool(creds) and Path(creds).is_file(),
+        "user_credentials_present": user_creds.is_file(),
+        "contacted_google": False,
+        "still_to_confirm_by_operator": [
+            "Cloud project registered for Earth Engine (noncommercial eligibility or a commercial plan)",
+            "Earth Engine API enabled on that project and the operator account authorised on it",
+            "applicable quota tier and any Cloud billing/cost",
+            "Copernicus Sentinel data terms for COPERNICUS/S2_SR_HARMONIZED",
+        ],
+    }
+
+
+def fetch_ndvi(bounds, today: date, ee_module=None) -> tuple[dict | None, dict | None, dict]:
+    """One operator-run EE request path; this is never imported or called by the API.
+
+    Statistics are calculated in EE over the approved approximate village square. SCL masks
+    no-data, defective pixels, cloud shadows, medium/high cloud and cirrus. Fractions are over
+    all SCL pixels in the square, and no image pixels or coordinates are persisted in output.
+    """
+    if ee_module is None:
         try:
-            rs, ro = _band_scale(a["red"])
-            ns, no = _band_scale(a["nir"])
-            red, _, _ = _read_window(a["red"]["href"], bounds)
-            nir, _, _ = _read_window(a["nir"]["href"], bounds, out_shape=red.shape)
-            scl, _, _ = _read_window(a["scl"]["href"], bounds, out_shape=red.shape)
-        except Exception:  # noqa: BLE001 - skip unreadable scenes; reported as a count only
+            import ee as ee_module
+        except ImportError as exc:
+            raise RuntimeError("Google Earth Engine client is not installed") from exc
+    # Authentication is the operator's own step; the project must be explicitly configured.
+    init_ee(ee_module)
+    west, south, east, north = bounds
+    area = ee_module.Geometry.Rectangle([west, south, east, north], proj="EPSG:4326", geodesic=False)
+    start = (today - timedelta(days=WINDOW_DAYS)).isoformat()
+    collection = (ee_module.ImageCollection(EE_COLLECTION).filterBounds(area).filterDate(start, today.isoformat())
+                  .filter(ee_module.Filter.lte("CLOUDY_PIXEL_PERCENTAGE", MAX_SCENE_CLOUD))
+                  .sort("system:time_start", False).limit(50))
+    # Sentinel-2 granules are 100 km tiles; the approved square can straddle a tile edge, so one
+    # granule may cover only part of it (found 2026-11-30: T43RFN covers 47.6% of the square).
+    # All granules from the same UTC date are therefore mosaicked, and every fraction uses the
+    # FULL square's expected pixel count (a constant image counted on the same 20 m grid) as its
+    # denominator, so missing footprint counts as not valid instead of silently shrinking the area.
+    count = int(collection.size().getInfo())
+    meta = collection.toList(count).map(
+        lambda im: ee_module.Dictionary({"id": ee_module.Image(im).get("system:id"),
+                                         "t": ee_module.Image(im).get("system:time_start")})).getInfo() if count else []
+    by_date: dict[str, list[str]] = {}
+    for m in meta or []:
+        if isinstance(m, dict) and m.get("id") and m.get("t") is not None:
+            day = datetime.fromtimestamp(m["t"] / 1000, timezone.utc).date().isoformat()
+            by_date.setdefault(day, []).append(m["id"])
+    candidates = []
+    for observed, ids in sorted(by_date.items(), reverse=True):
+        first = ee_module.Image(ids[0])
+        grid20 = first.select("SCL").projection()           # native UTM 20 m grid of the scene
+        grid10 = first.select("B4").projection()            # native UTM 10 m grid
+        mosaic = ee_module.ImageCollection([ee_module.Image(i) for i in ids]).mosaic()
+        scl = mosaic.select("SCL")
+        clear = scl.neq(0).And(scl.neq(1)).And(scl.neq(3)).And(scl.neq(8)).And(scl.neq(9)).And(scl.neq(10))
+        cloud = scl.eq(3).Or(scl.eq(8)).Or(scl.eq(9)).Or(scl.eq(10))
+        count20 = lambda img, band: img.reduceRegion(ee_module.Reducer.count(), area, crs=grid20, maxPixels=1_000_000).get(band)
+        expected = count20(ee_module.Image.constant(1).rename("c"), "c")   # full square, same grid
+        covered = count20(scl, "SCL")
+        valid = count20(scl.updateMask(clear), "SCL")
+        cloudy = count20(scl.updateMask(cloud), "SCL")
+        ndvi = mosaic.normalizedDifference(["B8", "B4"]).updateMask(clear).reduceRegion(
+            ee_module.Reducer.mean(), area, crs=grid10, maxPixels=1_000_000).get("nd")
+        values = ee_module.Dictionary({"expected": expected, "covered": covered, "valid": valid, "cloud": cloudy,
+                                       "ndvi": ndvi}).getInfo()
+        if not values or not values.get("expected") or values.get("ndvi") is None:
             continue
-        report["scenes_read"] += 1
-        st = ndvi_stats(red, nir, scl, rs, ro, ns, no)
-        observed = it["properties"]["datetime"][:10]
-        candidates.append({"scene_id": it["id"], "observed_at": observed, **st,
-                           "source": "Sentinel-2 L2A (Element 84 Earth Search; AWS sentinel-cogs)",
-                           "credit": f"Contains modified Copernicus Sentinel data {observed[:4]}"})
-        newest, earlier = pick_images(candidates)
-        if newest and earlier:
-            break  # newest-first order: nothing later can change the choice
+        candidate = _ee_candidate({"scene_id": "+".join(i.split("/")[-1] for i in ids), "observed_at": observed,
+                                   "ndvi_mean": values["ndvi"], "cloud_fraction": values.get("cloud", 0) / values["expected"],
+                                   "valid_pixel_fraction": values.get("valid", 0) / values["expected"],
+                                   "pixel_count": values["expected"]})
+        if candidate:
+            # Private operator-only handles and the footprint share; never persisted in the snapshot.
+            candidate["_ee_image_ids"] = ids
+            candidate["_footprint_fraction"] = round(values.get("covered", 0) / values["expected"], 4)
+            candidates.append(candidate)
     newest, earlier = pick_images(candidates)
-    return newest, earlier, report
+    return newest, earlier, {"scenes_found": count, "dates_read": len(candidates), "provider": "google_earth_engine",
+                             "footprint_fraction": {c["observed_at"]: c["_footprint_fraction"] for c in candidates}}
+
+
+def export_true_color(image_id, bounds, out_path: str | Path, ee_module=None) -> bool:
+    """Export one modest, cloud/shadow-masked B4/B3/B2 PNG for a validated EE image.
+
+    Called only by the one-off operator fetch after that exact image passes NDVI validation.
+    The file is static and stored beside the snapshot; neither the API nor browser requests EE.
+    """
+    if ee_module is None:
+        try:
+            import ee as ee_module
+        except ImportError as exc:
+            raise RuntimeError("Google Earth Engine client is not installed") from exc
+    init_ee(ee_module)
+    west, south, east, north = bounds
+    area = ee_module.Geometry.Rectangle([west, south, east, north], proj="EPSG:4326", geodesic=False)
+    ids = image_id if isinstance(image_id, (list, tuple)) else [image_id]
+    image = ee_module.ImageCollection([ee_module.Image(i) for i in ids]).mosaic() if len(ids) > 1 else ee_module.Image(ids[0])
+    scl = image.select("SCL")
+    clear = scl.neq(0).And(scl.neq(1)).And(scl.neq(3)).And(scl.neq(8)).And(scl.neq(9)).And(scl.neq(10))
+    rgb = image.select(["B4", "B3", "B2"]).updateMask(clear).clip(area).visualize(min=0, max=3000, gamma=1.1)
+    url = rgb.getThumbURL({"region": area, "dimensions": 768, "format": "png"})
+    raw = _http(url)
+    # Reject non-PNG/error bodies and excessive output; no imagery is stored on failure.
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n") or len(raw) > 2 * 1024 * 1024:
+        return False
+    Path(out_path).write_bytes(raw)
+    return True
+
+
+def fetch_land_cover_ee(bounds, ee_module=None) -> tuple[dict | None, dict]:
+    """ESA WorldCover v200 (2021) via Earth Engine. Class names and values are read from the image's own
+    metadata (Map_class_names / Map_class_values); the map year from its index/time. Nothing is assumed."""
+    if ee_module is None:
+        import ee as ee_module
+    init_ee(ee_module)
+    west, south, east, north = bounds
+    area = ee_module.Geometry.Rectangle([west, south, east, north], proj="EPSG:4326", geodesic=False)
+    img = ee_module.ImageCollection("ESA/WorldCover/v200").first()
+    props = img.toDictionary(["Map_class_names", "Map_class_values", "system:index"]).getInfo() or {}
+    names, values = props.get("Map_class_names"), props.get("Map_class_values")
+    report = {"provider": "google_earth_engine", "dataset": "ESA/WorldCover/v200", "year_in_metadata": props.get("system:index")}
+    if not (isinstance(names, list) and isinstance(values, list) and len(names) == len(values) and props.get("system:index") == "2021"):
+        report["classes_verified"] = False
+        return None, report
+    band = img.select("Map")
+    hist = band.reduceRegion(ee_module.Reducer.frequencyHistogram(), area, crs=band.projection().atScale(10),
+                             maxPixels=10_000_000).get("Map").getInfo() or {}
+    lookup = {int(v): str(nm) for v, nm in zip(values, names)}
+    total = sum(float(c) for c in hist.values())
+    if total <= 0 or any(int(k) not in lookup for k in hist):
+        report["classes_verified"] = False
+        return None, report
+    shares = sorted(({"class_name": lookup[int(k)], "fraction": round(float(c) / total, 4)} for k, c in hist.items()),
+                    key=lambda x: -x["fraction"])
+    drift = round(1 - sum(x["fraction"] for x in shares), 4)
+    shares[0]["fraction"] = round(shares[0]["fraction"] + drift, 4)   # rounding only; sums to 1
+    report.update(classes_verified=True, pixels_10m=round(total))
+    return {"source": "ESA WorldCover 10 m v200 (2021) via Google Earth Engine (ESA/WorldCover/v200)",
+            "credit": CREDITS["land_cover"], "map_year": 2021, "classes_verified": True, "shares": shares}, report
 
 
 def fetch_land_cover(bounds) -> tuple[dict, dict]:
@@ -347,6 +509,18 @@ def main(out_path: str) -> int:
             if newest:
                 sections["ndvi"] = {k: newest[k] for k in ("scene_id", "source", "observed_at", "ndvi_mean",
                                                             "cloud_fraction", "valid_pixel_fraction", "pixel_count", "credit")}
+                # Optional static visual from the same accepted scene. A failed export does not
+                # create a substitute graphic or invalidate the already validated metrics.
+                try:
+                    image_file = "satellite-padhana.png"
+                    if export_true_color(newest["_ee_image_ids"], bounds, Path(out_path).with_name(image_file)):
+                        sections["satellite_image"] = {"file": image_file, "scene_id": newest["scene_id"],
+                                                       "observed_at": newest["observed_at"], "source": newest["source"],
+                                                       "credit": newest["credit"], "bands": ["B4", "B3", "B2"],
+                                                       "cloud_shadow_masked": True}
+                    report[name]["image_exported"] = "satellite_image" in sections
+                except Exception:  # noqa: BLE001 - image remains unavailable; no fallback art
+                    report[name]["image_exported"] = False
             if earlier:
                 sections["ndvi_previous"] = {k: earlier[k] for k in sections["ndvi"]}
             report[name].update(newest=bool(newest), earlier=bool(earlier))
@@ -375,4 +549,7 @@ def main(out_path: str) -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--preflight":
+        print(json.dumps(preflight(), indent=2))  # yes/no facts only; no network
+        raise SystemExit(0)
     raise SystemExit(main(sys.argv[1] if len(sys.argv) > 1 else "/out/snapshot.json"))

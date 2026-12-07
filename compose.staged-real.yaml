@@ -1,0 +1,6 @@
+# Activate the operator-staged real snapshot without replacing the current snapshot file.
+# This is an API-only configuration override; it never contacts Earth Engine.
+services:
+  api:
+    environment:
+      SNAPSHOT_PATH: /srv/data/staging/padhana-9978709.json

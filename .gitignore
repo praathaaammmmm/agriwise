@@ -6,3 +6,9 @@ __pycache__/
 .pytest_cache/
 node_modules/
 web/dist/
+
+# Earth Engine operator credentials and project setting (never commit)
+secrets/
+config/ee.env
+data/snapshots/staging/
+config/datagov.env

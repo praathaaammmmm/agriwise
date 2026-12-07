@@ -17,10 +17,10 @@ GOOD = {
     "fetched_on": "2026-11-29",
     "area": {"geonames_id": 9978709, "name": "Padhāna", "lat": 29.81634, "lon": 76.95709, "square_km": 1.5},
     "sections": {
-        "ndvi": {"scene_id": "TEST_SCENE_B", "source": "Sentinel-2 L2A (test)", "observed_at": "2026-11-20",
+        "ndvi": {"scene_id": "TEST_SCENE_B", "source": "Google Earth Engine: COPERNICUS/S2_SR_HARMONIZED (test)", "observed_at": "2026-11-20",
                  "ndvi_mean": 0.41, "cloud_fraction": 0.05, "valid_pixel_fraction": 0.93, "pixel_count": 20000,
                  "credit": "Contains modified Copernicus Sentinel data 2026"},
-        "ndvi_previous": {"scene_id": "TEST_SCENE_A", "source": "Sentinel-2 L2A (test)", "observed_at": "2026-10-11",
+        "ndvi_previous": {"scene_id": "TEST_SCENE_A", "source": "Google Earth Engine: COPERNICUS/S2_SR_HARMONIZED (test)", "observed_at": "2026-10-11",
                           "ndvi_mean": 0.52, "cloud_fraction": 0.02, "valid_pixel_fraction": 0.97, "pixel_count": 21000,
                           "credit": "Contains modified Copernicus Sentinel data 2026"},
         "soil": {"source": "ISRIC SoilGrids 2.0 (test)", "credit": "SoilGrids (test credit)",
@@ -100,6 +100,25 @@ def test_bad_ndvi_section_is_dropped(field, value):
     assert "ndvi" not in snap.validate(raw)["sections"]
 
 
+def test_non_earth_engine_satellite_snapshot_is_dropped():
+    raw = good()
+    raw["sections"]["ndvi"]["source"] = "Element 84 Earth Search"
+    assert "ndvi" not in snap.validate(raw)["sections"]
+
+
+def test_satellite_image_must_match_the_validated_earth_engine_scene():
+    raw = good()
+    ndvi = raw["sections"]["ndvi"]
+    raw["sections"]["satellite_image"] = {"file": "satellite-padhana.png", "scene_id": ndvi["scene_id"],
+                                              "observed_at": ndvi["observed_at"], "source": ndvi["source"],
+                                              "credit": ndvi["credit"], "bands": ["B4", "B3", "B2"],
+                                              "cloud_shadow_masked": True}
+    checked = snap.validate(raw)
+    assert checked["sections"]["satellite_image"]["file"] == "satellite-padhana.png"
+    raw["sections"]["satellite_image"]["scene_id"] = "another-scene"
+    assert "satellite_image" not in snap.validate(raw)["sections"]
+
+
 def test_previous_image_must_be_earlier():
     raw = good()
     raw["sections"]["ndvi_previous"]["observed_at"] = "2026-11-25"
@@ -148,12 +167,12 @@ def test_oversized_snapshot_rejected(tmp_path):
 # --- Registry ---------------------------------------------------------------------------
 
 def test_every_type_listed_once_in_order():
-    for entries in (reg.build("real", snapshot=snap.validate(good())), reg.build("demo"), reg.build("real")):
+    for entries in (reg.build("real", snapshot=snap.validate(good()), held={}), reg.build("demo"), reg.build("real")):
         assert [e.data_type for e in entries] == list(reg.DATA_TYPES)
 
 
 def test_real_registry_available_and_unavailable():
-    e = by_type(reg.build("real", snapshot=snap.validate(good())))
+    e = by_type(reg.build("real", snapshot=snap.validate(good()), held={}))
     for t in ("satellite_ndvi", "ndvi_dates_side_by_side", "soil_modelled"):
         assert e[t].status == "available" and e[t].provenance == "real" and e[t].source and e[t].credit
     # Unverified sources stay unavailable rather than inferred.
@@ -165,13 +184,13 @@ def test_real_registry_available_and_unavailable():
 def test_always_unavailable_even_if_snapshot_contains_them():
     raw = good()
     raw["sections"]["market_prices"] = {"modal_price": 2400}
-    e = by_type(reg.build("real", snapshot=snap.validate(raw)))
+    e = by_type(reg.build("real", snapshot=snap.validate(raw), held={}))
     assert e["market_prices"].status == "unavailable" and e["market_prices"].values == {}
     assert e["soil_tests_npk"].status == "unavailable"
 
 
 def test_side_by_side_is_arithmetic_and_labelled_not_a_trend():
-    e = by_type(reg.build("real", snapshot=snap.validate(good())))["ndvi_dates_side_by_side"]
+    e = by_type(reg.build("real", snapshot=snap.validate(good()), held={}))["ndvi_dates_side_by_side"]
     assert e.values["earlier"]["observed_at"] == "2026-10-11" and e.values["later"]["observed_at"] == "2026-11-20"
     assert e.values["difference"] == -0.11
     assert "not a validated trend" in e.label
@@ -183,7 +202,7 @@ def test_labels_state_nature_of_data():
     raw = good()
     raw["sections"]["land_cover"]["classes_verified"] = True
     raw["sections"]["weather"]["parameters_verified"] = True
-    e = by_type(reg.build("real", snapshot=snap.validate(raw)))
+    e = by_type(reg.build("real", snapshot=snap.validate(raw), held={}))
     assert "2021" in e["land_cover"].label and "not current" in e["land_cover"].label
     assert "modelled estimate" in e["soil_modelled"].label and "no phosphorus or potassium" in e["soil_modelled"].label
     assert "coarse regional past weather" in e["weather_past"].label and "not a forecast" in e["weather_past"].label
@@ -219,3 +238,10 @@ def test_nothing_logged(caplog, tmp_path):
     with caplog.at_level(logging.DEBUG):
         reg.build("real", snapshot=snap.load(p))
     assert caplog.text == ""
+
+
+def test_validated_earth_engine_ndvi_is_active_by_default_in_real_mode():
+    e = by_type(reg.build("real", snapshot=snap.validate(good())))
+    for t in ("satellite_ndvi", "ndvi_dates_side_by_side"):
+        assert e[t].status == "available" and e[t].source.startswith("Google Earth Engine")
+    assert e["soil_modelled"].status == "available"

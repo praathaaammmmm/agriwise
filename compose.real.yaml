@@ -1,6 +1,6 @@
 # Real-data-mode override: loads the local, gitignored config/real.env.
 # Copy .env.example to config/real.env and fill it in locally. Never commit it.
-# Until a satellite provider is approved, the api exits at startup in real-data mode.
+# Real mode reads an operator-produced snapshot only. Google Earth Engine is never called by the API.
 services:
   api:
     env_file:

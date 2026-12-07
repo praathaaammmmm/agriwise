@@ -126,66 +126,41 @@ def test_readback_states_village_and_language(lang, expected):
 
 # --- Answers ---
 
-def test_english_answer_wording_and_details():
+def test_demo_answer_is_labelled_simulated_and_grounded():
+    # Demo answers now come from the simulated dataset (demo_answers.py); keyword fallback (no LLM).
     client, store, h, token, area_id = ready()
-    body = ask(client, h, area_id).json()
+    body = ask(client, h, area_id, "What is the soil pH?").json()
     text = body["answer_text"]
-    assert body["status"] == "ok"
-    assert text.startswith("This is fictional sample information, not from a satellite.")
-    assert "sample date 2026-11-01" in text
-    assert template.NOT_FIELD["en"] in text and template.NOT_GROWTH["en"] in text
-    assert "0.62" not in text and "0.05" not in text and "0.95" not in text
-    for banned in ("moderate", "healthy", "greener", "live", "real-time"):
+    assert body["status"] == "ok" and body["limitations"] == ["FICTIONAL_SAMPLE"]
+    assert "Simulated demo data for Sample village (fictional)" not in text   # opening sentence removed
+    assert text.startswith("Soil pH is 7.6")
+    assert "Soil pH is 7.6" in text
+    assert body["data_used"][0]["provenance"] == "demo" and "fictional" in body["data_used"][0]["source"]
+    for banned in ("healthy", "live", "real-time", "current price", "will"):
         assert not re.search(rf"\b{banned}\b", text.lower())
-    ev = body["evidence"][0]
-    assert ev["ndvi_mean"] == 0.62 and ev["provenance"] == "demo"
-    assert ev["label"] == "Fictional sample value – not from satellite imagery"
-    assert body["limitations"] == ["FICTIONAL_SAMPLE", "VILLAGE_AREA_NOT_FIELD", "INCLUDES_NON_CROP_LAND",
-                                   "NOT_GROWTH_OR_HEALTH", "SINGLE_IMAGE_ONLY"]
 
 
-@pytest.mark.parametrize("question", ["मेरी फसल कैसी बढ़ रही है?", "Meri fasal kaisi badh rahi hai?"])
+@pytest.mark.parametrize("question", ["मेरी मिट्टी कैसी है?", "Meri mitti kaisi hai?"])
 def test_hindi_and_mixed_questions_answered_in_hindi(question):
     client, store, h, token, area_id = ready()
     body = ask(client, h, area_id, question, "hi").json()
     assert body["status"] == "ok"
-    assert body["answer_text"].startswith("यह काल्पनिक नमूना जानकारी है, उपग्रह से नहीं।")
+    assert "सिम्युलेटेड डेमो डेटा" not in body["answer_text"]   # opening sentence removed
+    assert "दोमट" in body["answer_text"]
 
 
-@pytest.mark.parametrize("question", ["आज मंडी में गेहूँ का भाव क्या है?",
-                                      "Is there standing water in my field?",
-                                      "Is my crop healthy?", "Kya fasal mein bimari hai?"])
-def test_out_of_scope_questions_get_fixed_reply(question):
+@pytest.mark.parametrize("question,expected", [
+    ("आज मंडी में गेहूँ का भाव क्या है?", "not today's prices"),
+    ("Is my crop healthy?", "I don't have that in this demo"),
+    ("Kya fasal mein bimari hai?", "cannot identify crop diseases"),
+    ("Should I add urea?", "does not give fertilizer or pesticide advice"),
+    ("What is the stock market doing?", "I don't have that in this demo"),
+])
+def test_prices_not_current_and_out_of_scope_handled(question, expected):
     client, store, h, token, area_id = ready()
     body = ask(client, h, area_id, question).json()
-    assert body["status"] == "unsupported"
-    assert body["answer_text"] == template.UNSUPPORTED["en"]
+    assert body["status"] == "ok" and expected in body["answer_text"]
     assert store.get(token).observations == {}
-
-
-def test_insufficient_evidence_gives_no_measurement(monkeypatch):
-    client, store, h, token, area_id = ready()
-    adapter = client.app.state.demo_adapter
-    original = adapter.observation_for
-
-    def cloudy(village_id):
-        obs = original(village_id)
-        obs["cloud_fraction"] = 0.8
-        return obs
-
-    monkeypatch.setattr(adapter, "observation_for", cloudy)
-    body = ask(client, h, area_id).json()
-    assert body["status"] == "ok"
-    assert "no clear reading" in body["answer_text"] and "too cloudy" in body["answer_text"]
-    assert "was measured" not in body["answer_text"]
-    assert "CLOUDY" in body["limitations"]
-
-
-def test_failed_check_returns_no_answer_text(monkeypatch):
-    client, store, h, token, area_id = ready()
-    monkeypatch.setattr(checks, "passes", lambda *a, **k: False)
-    body = ask(client, h, area_id).json()
-    assert body["status"] == "not_prepared" and body["answer_text"] is None
 
 
 def test_checks_reject_raw_values_categories_and_missing_label():

@@ -1,0 +1,14 @@
+# Real-data mode on the corrected full-square operator snapshot (fetched 2026-11-30), without
+# touching the canonical data/snapshots/padhana-9978709.json. Use as the LAST -f file.
+# No secrets here; Earth Engine credentials are never given to the API (it never calls Google).
+services:
+  api:
+    # data.gov.in API key for live mandi prices (git-ignored file; never logged or sent to the browser).
+    env_file:
+      - config/datagov.env
+    environment:
+      DATA_MODE: real
+      SATELLITE_PROVIDER: google_earth_engine
+      SNAPSHOT_PATH: /srv/data/staging/padhana-9978709.v2.json
+      # Open-Meteo forecast: operator confirmed non-commercial use on 2026-11-30 (free tier; CC BY 4.0).
+      FORECAST_PROVIDER: open_meteo

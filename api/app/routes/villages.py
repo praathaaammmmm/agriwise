@@ -25,7 +25,7 @@ class AreaRequest(BaseModel):
 
 @router.get("/villages")
 def list_villages(request: Request):
-    adapter = getattr(request.app.state, "demo_adapter", None)
+    adapter = getattr(request.app.state, "village_adapter", None)
     return {"villages": adapter.villages() if adapter else []}
 
 
@@ -38,7 +38,7 @@ def create_area(body: AreaRequest, request: Request,
     _, session = resolved
     if not consent.has_current(session, consent.C1, body.c1_notice_version):
         return error(403, "CONSENT_REQUIRED")
-    adapter = getattr(request.app.state, "demo_adapter", None)
+    adapter = getattr(request.app.state, "village_adapter", None)
     if adapter is None or adapter.village(body.village_id) is None:
         return error(404, "VILLAGE_NOT_FOUND")
     area_id = secrets.token_hex(8)

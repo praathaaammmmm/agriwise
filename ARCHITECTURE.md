@@ -198,12 +198,12 @@ Browser ─► API (FastAPI)
                    → full text, "Data used / Not available", credits
   /speech/synthesize {answer_id} (spoken replies on) ─► tts (Piper, internal network)
                    → WAV in memory, no-store, played once, discarded
-Operator only, before the demo: fetch script (network on) ─► Earth Search + sentinel-cogs,
+Operator only, before the demo: fetch script (network on) ─► Google Earth Engine (`COPERNICUS/S2_SR_HARMONIZED`),
   esa-worldcover, SoilGrids WCS, NASA POWER for Padhāna 9978709 → one small JSON snapshot
   (no imagery kept; no provider calls at demo time; no farmer data sent).
 ```
 
-**C1 notice, version c1-v5 (status: Drafted; needed before the LLM is enabled)**
+**C1 notice, version c1-v6 (status: Implemented)**
 
 > **Send your question to AgriWise?**
 >

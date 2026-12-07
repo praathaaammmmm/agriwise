@@ -19,12 +19,13 @@ import wave
 from typing import Literal
 
 from fastapi import APIRouter, Header, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from app.domain import consent
 from app.explain import template
 from app.providers.speech.local.stub import TranscriptionError
+from app.providers.tts.local import TTSError
 from app.routes.sessions import error, session_or_error
 
 router = APIRouter()
@@ -269,6 +270,21 @@ def synthesize(body: SynthesisRequest, request: Request,
         if not consent.has_current(session, consent.C4):
             return error(403, "CONSENT_REQUIRED")
         return error(403, "PROVIDER_NOT_APPROVED")
+    tts = getattr(request.app.state, "tts_client", None)
+    if tts is not None:
+        # Local Piper (PLAN.md 5e): only AgriWise's own stored answer text is spoken.
+        # The WAV is returned once, never stored or cached; the text answer is always shown.
+        if body.kind != "answer":
+            return error(422, "TTS_ANSWER_ONLY")
+        item = session.answers.get(body.ref)
+        if item is None or not item.get("answer_text"):
+            return error(404, "NOT_FOUND")
+        try:
+            wav = tts.synthesize(item["answer_text"], item["language"])
+        except TTSError:
+            return error(503, "TTS_UNAVAILABLE")
+        return Response(content=wav, media_type="audio/wav",
+                        headers={"Cache-Control": "no-store", "Content-Disposition": "inline"})
     if not getattr(adapter, "supports_synthesis", False):
         # Local voices are awaiting licence review; answers stay text-only.
         return error(503, "TTS_UNAVAILABLE")
